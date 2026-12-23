@@ -1,0 +1,102 @@
+import os, sys
+sys.setrecursionlimit(10000)
+I=os.getenv('MAKEFUN_INPUT_DIR') or os.getenv('INPUT_DIR') or '/input'
+O=os.getenv('MAKEFUN_OUTPUT_DIR') or os.getenv('OUTPUT_DIR') or '/output'
+def placements(n, clues):
+    if clues==[0]: return [0]
+    res=[]
+    def rec(pos, ci, mask):
+        if ci==len(clues):
+            res.append(mask); return
+        run=clues[ci]
+        min_rest=sum(clues[ci+1:])+max(0,len(clues)-ci-1)
+        for start in range(pos, n-run-min_rest+1):
+            rec(start+run+1, ci+1, mask | (((1<<run)-1)<<start))
+    rec(0,0,0)
+    return res
+def solve(R, C, row_clues, col_clues):
+    row_pl=[placements(C, rc) for rc in row_clues]
+    col_pl=[placements(R, cc) for cc in col_clues]
+    FULL_R=(1<<C)-1; FULL_C=(1<<R)-1
+    # grid[row] bitmask of filled cells; -1 unknown handled via separate masks
+    filled=[0]*R; empty=[0]*R  # bit=1 known filled / known empty
+    def line_ok(pl, known_f, known_e):
+        return (pl & known_f)==known_f and (pl & known_e)==0
+    def propagate():
+        changed=True
+        while changed:
+            changed=False
+            for r in range(R):
+                cands=[p for p in row_pl[r] if line_ok(p, filled[r], empty[r])]
+                if not cands: return False
+                allbits=cands[0]
+                for p in cands[1:]: allbits&=p
+                maybits=cands[0]
+                for p in cands[1:]: maybits|=p
+                new_f=allbits & ~filled[r]; new_e=(~maybits & FULL_R) & ~empty[r]
+                if new_f or new_e:
+                    filled[r]|=new_f; empty[r]|=new_e; changed=True
+            for c in range(C):
+                # build column known masks
+                kf=0; ke=0
+                for r in range(R):
+                    if (filled[r]>>c)&1: kf|=1<<r
+                    if (empty[r]>>c)&1: ke|=1<<r
+                cands=[p for p in col_pl[c] if line_ok(p, kf, ke)]
+                if not cands: return False
+                allbits=cands[0]
+                for p in cands[1:]: allbits&=p
+                maybits=cands[0]
+                for p in cands[1:]: maybits|=p
+                for r in range(R):
+                    if (allbits>>r)&1 and not (filled[r]>>c)&1:
+                        filled[r]|=1<<c; changed=True
+                    if not (maybits>>r)&1 and not (empty[r]>>c)&1:
+                        empty[r]|=1<<c; changed=True
+        return True
+    def search():
+        if not propagate(): return False
+        # pick line with fewest candidates
+        best=None; best_cands=None
+        for r in range(R):
+            cands=[p for p in row_pl[r] if line_ok(p, filled[r], empty[r])]
+            if len(cands)>1 and (best_cands is None or len(cands)<len(best_cands)):
+                best=('r',r); best_cands=cands
+        if best is None:
+            for c in range(C):
+                kf=0; ke=0
+                for r in range(R):
+                    if (filled[r]>>c)&1: kf|=1<<r
+                    if (empty[r]>>c)&1: ke|=1<<r
+                cands=[p for p in col_pl[c] if line_ok(p, kf, ke)]
+                if len(cands)>1 and (best_cands is None or len(cands)<len(best_cands)):
+                    best=('c',c); best_cands=cands
+        if best is None: return True  # fully determined
+        sf=filled[:]; se=empty[:]
+        for p in best_cands:
+            filled[:]=sf; empty[:]=se
+            if best[0]=='r':
+                filled[best[1]]=p; empty[best[1]]=FULL_R & ~p
+            else:
+                c=best[1]
+                for r in range(R):
+                    if (p>>r)&1: filled[r]|=1<<c
+                    else: empty[r]|=1<<c
+            if search(): return True
+        filled[:]=sf; empty[:]=se
+        return False
+    search()
+    return [''.join('#' if (filled[r]>>c)&1 else '.' for c in range(C)) for r in range(R)]
+os.makedirs(O,exist_ok=True)
+for f in sorted(os.listdir(I)):
+    if not f.endswith('.in'): continue
+    lines=open(I+'/'+f).read().splitlines()
+    R,C=map(int,lines[0].split())
+    row_clues=[]
+    for ln in lines[1:1+R]:
+        row_clues.append([int(x) for x in ln.split()] if ln.strip()!='0' else [0])
+    col_clues=[]
+    for ln in lines[1+R:1+R+C]:
+        col_clues.append([int(x) for x in ln.split()] if ln.strip()!='0' else [0])
+    out=solve(R,C,row_clues,col_clues)
+    open(O+'/'+f[:-3]+'.out','w').write('\n'.join(out)+'\n')
