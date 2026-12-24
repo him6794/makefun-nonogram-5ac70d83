@@ -17,12 +17,20 @@ def placements(n, clues):
             rec(start+run+1, ci+1, mask | (((1<<run)-1)<<start))
     rec(0,0,0)
     return res
+_PL_CACHE={}
+def _placements_cached(n, clues):
+    key=(n, tuple(clues))
+    v=_PL_CACHE.get(key)
+    if v is None:
+        v=placements(n, clues); _PL_CACHE[key]=v
+    return v
 def solve(R, C, row_clues, col_clues):
-    row_pl=[placements(C, rc) for rc in row_clues]
-    col_pl=[placements(R, cc) for cc in col_clues]
+    row_pl=[_placements_cached(C, rc) for rc in row_clues]
+    col_pl=[_placements_cached(R, cc) for cc in col_clues]
     FULL_R=(1<<C)-1; FULL_C=(1<<R)-1
     # grid[row] bitmask of filled cells; -1 unknown handled via separate masks
     filled=[0]*R; empty=[0]*R  # bit=1 known filled / known empty
+    col_kf=[0]*C; col_ke=[0]*C  # incremental column known masks
     def line_ok(pl, known_f, known_e):
         return (pl & known_f)==known_f and (pl & known_e)==0
     def propagate():
@@ -48,14 +56,12 @@ def solve(R, C, row_clues, col_clues):
                     filled[r]|=new_f; empty[r]|=new_e; changed=True
                     m=new_f|new_e
                     while m:
-                        b=m & -m; pending.add(b.bit_length()-1); m^=b
+                        b=m & -m; c=b.bit_length()-1; pending.add(c); m^=b
+                        if new_f & b: col_kf[c]|=1<<r
+                        if new_e & b: col_ke[c]|=1<<r
             for c in list(pending):
                 pending.discard(c)
-                # build column known masks
-                kf=0; ke=0
-                for r in range(R):
-                    if (filled[r]>>c)&1: kf|=1<<r
-                    if (empty[r]>>c)&1: ke|=1<<r
+                kf=col_kf[c]; ke=col_ke[c]
                 cands=[p for p in col_pl[c] if line_ok(p, kf, ke)]
                 if not cands: return False
                 allbits=cands[0]; maybits=cands[0]
@@ -64,9 +70,9 @@ def solve(R, C, row_clues, col_clues):
                     if allbits==0 and maybits==FULL_C: break
                 for r in range(R):
                     if (allbits>>r)&1 and not (filled[r]>>c)&1:
-                        filled[r]|=1<<c; changed=True; pending.add(c)
+                        filled[r]|=1<<c; col_kf[c]|=1<<r; changed=True; pending.add(c)
                     if not (maybits>>r)&1 and not (empty[r]>>c)&1:
-                        empty[r]|=1<<c; changed=True; pending.add(c)
+                        empty[r]|=1<<c; col_ke[c]|=1<<r; changed=True; pending.add(c)
         return True
     def search():
         if not propagate(): return False
@@ -79,27 +85,27 @@ def solve(R, C, row_clues, col_clues):
                 if len(cands)==2: break  # fewest possible >1; no better line exists
         if best is None:
             for c in range(C):
-                kf=0; ke=0
-                for r in range(R):
-                    if (filled[r]>>c)&1: kf|=1<<r
-                    if (empty[r]>>c)&1: ke|=1<<r
-                cands=[p for p in col_pl[c] if line_ok(p, kf, ke)]
+                cands=[p for p in col_pl[c] if line_ok(p, col_kf[c], col_ke[c])]
                 if len(cands)>1 and (best_cands is None or len(cands)<len(best_cands)):
                     best=('c',c); best_cands=cands
                     if len(cands)==2: break
         if best is None: return True  # fully determined
-        sf=filled[:]; se=empty[:]
+        sf=filled[:]; se=empty[:]; scf=col_kf[:]; sce=col_ke[:]
         for p in best_cands:
-            filled[:]=sf; empty[:]=se
+            filled[:]=sf; empty[:]=se; col_kf[:]=scf; col_ke[:]=sce
             if best[0]=='r':
-                filled[best[1]]=p; empty[best[1]]=FULL_R & ~p
+                r=best[1]
+                filled[r]=p; empty[r]=FULL_R & ~p
+                for c in range(C):
+                    if (p>>c)&1: col_kf[c]|=1<<r
+                    else: col_ke[c]|=1<<r
             else:
                 c=best[1]
                 for r in range(R):
-                    if (p>>r)&1: filled[r]|=1<<c
-                    else: empty[r]|=1<<c
+                    if (p>>r)&1: filled[r]|=1<<c; col_kf[c]|=1<<r
+                    else: empty[r]|=1<<c; col_ke[c]|=1<<r
             if search(): return True
-        filled[:]=sf; empty[:]=se
+        filled[:]=sf; empty[:]=se; col_kf[:]=scf; col_ke[:]=sce
         return False
     search()
     return [''.join('#' if (filled[r]>>c)&1 else '.' for c in range(C)) for r in range(R)]
