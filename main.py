@@ -43,9 +43,10 @@ def solve(R, C, row_clues, col_clues):
         while changed:
             changed=False
             for r in range(R):
-                if row_seen[r]==(filled[r], empty[r]): continue
-                row_seen[r]=(filled[r], empty[r])
-                cands=[p for p in row_pl[r] if line_ok(p, filled[r], empty[r])]
+                _k=filled[r]<<C|empty[r]
+                if row_seen[r]==_k: continue
+                row_seen[r]=_k
+                cands=[p for p in row_pl[r] if (p & filled[r])==filled[r] and (p & empty[r])==0]
                 if not cands: return False
                 allbits=cands[0]; maybits=cands[0]
                 for p in cands[1:]:
@@ -62,7 +63,7 @@ def solve(R, C, row_clues, col_clues):
             for c in list(pending):
                 pending.discard(c)
                 kf=col_kf[c]; ke=col_ke[c]
-                cands=[p for p in col_pl[c] if line_ok(p, kf, ke)]
+                cands=[p for p in col_pl[c] if (p & kf)==kf and (p & ke)==0]
                 if not cands: return False
                 allbits=cands[0]; maybits=cands[0]
                 for p in cands[1:]:
@@ -79,13 +80,13 @@ def solve(R, C, row_clues, col_clues):
         # pick line with fewest candidates
         best=None; best_cands=None
         for r in range(R):
-            cands=[p for p in row_pl[r] if line_ok(p, filled[r], empty[r])]
+            cands=[p for p in row_pl[r] if (p & filled[r])==filled[r] and (p & empty[r])==0]
             if len(cands)>1 and (best_cands is None or len(cands)<len(best_cands)):
                 best=('r',r); best_cands=cands
                 if len(cands)==2: break  # fewest possible >1; no better line exists
         if best is None:
             for c in range(C):
-                cands=[p for p in col_pl[c] if line_ok(p, col_kf[c], col_ke[c])]
+                cands=[p for p in col_pl[c] if (p & col_kf[c])==col_kf[c] and (p & col_ke[c])==0]
                 if len(cands)>1 and (best_cands is None or len(cands)<len(best_cands)):
                     best=('c',c); best_cands=cands
                     if len(cands)==2: break
