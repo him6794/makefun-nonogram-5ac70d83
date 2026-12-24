@@ -96,14 +96,14 @@ def solve(R, C, row_clues, col_clues):
         best=None; best_cands=None
         for r in range(R):
             lim=len(best_cands) if best_cands is not None else 1<<30
-            cnt=0; rp=row_pl[r]
+            cnt=0; rp=row_pl[r]; fr=filled[r]; er=empty[r]
             for p in rp:
-                if (p & filled[r])==filled[r] and (p & empty[r])==0:
+                if (p & fr)==fr and (p & er)==0:
                     cnt+=1
                     if cnt>=lim: break
             if cnt>1 and cnt<lim:
                 best=('r',r)
-                best_cands=[p for p in rp if (p & filled[r])==filled[r] and (p & empty[r])==0]
+                best_cands=[p for p in rp if (p & fr)==fr and (p & er)==0]
                 if len(best_cands)==2: break  # fewest possible >1; no better line exists
         if best is None:
             for c in range(C):
