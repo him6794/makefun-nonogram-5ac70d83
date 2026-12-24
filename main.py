@@ -39,10 +39,12 @@ def solve(R, C, row_clues, col_clues):
         # last column pass (tracked via the row-change bits), instead of
         # scanning all C columns every iteration.
         pending=set(range(C))
+        pending_rows=set(range(R))
         changed=True
         while changed:
             changed=False
-            for r in range(R):
+            for r in list(pending_rows):
+                pending_rows.discard(r)
                 fr=filled[r]; er=empty[r]
                 _k=fr<<C|er
                 if row_seen[r]==_k: continue
@@ -86,6 +88,7 @@ def solve(R, C, row_clues, col_clues):
                         b=m & -m; r=b.bit_length()-1; m^=b
                         if nf & b: filled[r]|=1<<c
                         else: empty[r]|=1<<c
+                        pending_rows.add(r)
         return True
     def search():
         if not propagate(): return False
