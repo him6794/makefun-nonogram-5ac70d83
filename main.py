@@ -77,11 +77,14 @@ def solve(R, C, row_clues, col_clues):
                             if allbits==0 and maybits==FULL_C: break
                 if not nfound: return False
                 if nfound==1: maybits=allbits
-                for r in range(R):
-                    if (allbits>>r)&1 and not (filled[r]>>c)&1:
-                        filled[r]|=1<<c; col_kf[c]|=1<<r; changed=True; pending.add(c)
-                    if not (maybits>>r)&1 and not (empty[r]>>c)&1:
-                        empty[r]|=1<<c; col_ke[c]|=1<<r; changed=True; pending.add(c)
+                nf=allbits & ~col_kf[c]; ne=(~maybits & FULL_C) & ~col_ke[c]
+                if nf or ne:
+                    col_kf[c]|=nf; col_ke[c]|=ne; changed=True; pending.add(c)
+                    m=nf|ne
+                    while m:
+                        b=m & -m; r=b.bit_length()-1; m^=b
+                        if nf & b: filled[r]|=1<<c
+                        else: empty[r]|=1<<c
         return True
     def search():
         if not propagate(): return False
