@@ -43,12 +43,13 @@ def solve(R, C, row_clues, col_clues):
         while changed:
             changed=False
             for r in range(R):
-                _k=filled[r]<<C|empty[r]
+                fr=filled[r]; er=empty[r]
+                _k=fr<<C|er
                 if row_seen[r]==_k: continue
                 row_seen[r]=_k
                 allbits=None; maybits=0; nfound=0; rp=row_pl[r]
                 for p in rp:
-                    if (p & filled[r])==filled[r] and (p & empty[r])==0:
+                    if (p & fr)==fr and (p & er)==0:
                         nfound+=1
                         if allbits is None: allbits=p; maybits=p
                         else:
@@ -56,7 +57,7 @@ def solve(R, C, row_clues, col_clues):
                             if allbits==0 and maybits==FULL_R: break
                 if not nfound: return False
                 if nfound==1: maybits=allbits
-                new_f=allbits & ~filled[r]; new_e=(~maybits & FULL_R) & ~empty[r]
+                new_f=allbits & ~fr; new_e=(~maybits & FULL_R) & ~er
                 if new_f or new_e:
                     filled[r]|=new_f; empty[r]|=new_e; changed=True
                     m=new_f|new_e
