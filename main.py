@@ -26,7 +26,11 @@ def solve(R, C, row_clues, col_clues):
     def line_ok(pl, known_f, known_e):
         return (pl & known_f)==known_f and (pl & known_e)==0
     def propagate():
-        row_seen=[None]*R; col_seen=[None]*C
+        row_seen=[None]*R
+        # Only rebuild columns whose known bits actually changed since the
+        # last column pass (tracked via the row-change bits), instead of
+        # scanning all C columns every iteration.
+        pending=set(range(C))
         changed=True
         while changed:
             changed=False
@@ -42,14 +46,16 @@ def solve(R, C, row_clues, col_clues):
                 new_f=allbits & ~filled[r]; new_e=(~maybits & FULL_R) & ~empty[r]
                 if new_f or new_e:
                     filled[r]|=new_f; empty[r]|=new_e; changed=True
-            for c in range(C):
+                    m=new_f|new_e
+                    while m:
+                        b=m & -m; pending.add(b.bit_length()-1); m^=b
+            for c in list(pending):
+                pending.discard(c)
                 # build column known masks
                 kf=0; ke=0
                 for r in range(R):
                     if (filled[r]>>c)&1: kf|=1<<r
                     if (empty[r]>>c)&1: ke|=1<<r
-                if col_seen[c]==(kf, ke): continue
-                col_seen[c]=(kf, ke)
                 cands=[p for p in col_pl[c] if line_ok(p, kf, ke)]
                 if not cands: return False
                 allbits=cands[0]; maybits=cands[0]
@@ -58,9 +64,9 @@ def solve(R, C, row_clues, col_clues):
                     if allbits==0 and maybits==FULL_C: break
                 for r in range(R):
                     if (allbits>>r)&1 and not (filled[r]>>c)&1:
-                        filled[r]|=1<<c; changed=True
+                        filled[r]|=1<<c; changed=True; pending.add(c)
                     if not (maybits>>r)&1 and not (empty[r]>>c)&1:
-                        empty[r]|=1<<c; changed=True
+                        empty[r]|=1<<c; changed=True; pending.add(c)
         return True
     def search():
         if not propagate(): return False
