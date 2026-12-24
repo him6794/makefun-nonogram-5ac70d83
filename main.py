@@ -67,9 +67,9 @@ def solve(R, C, row_clues, col_clues):
                         if new_e & b: col_ke[c]|=1<<r
             while pending:
                 c=pending.pop()
-                kf=col_kf[c]; ke=col_ke[c]
+                kf=col_kf[c]; ke=col_ke[c]; cp=col_pl[c]
                 allbits=None; maybits=0; nfound=0
-                for p in col_pl[c]:
+                for p in cp:
                     if (p & kf)==kf and (p & ke)==0:
                         nfound+=1
                         if allbits is None: allbits=p; maybits=p
