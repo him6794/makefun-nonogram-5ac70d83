@@ -4,12 +4,15 @@ I=os.getenv('MAKEFUN_INPUT_DIR') or os.getenv('INPUT_DIR') or '/input'
 O=os.getenv('MAKEFUN_OUTPUT_DIR') or os.getenv('OUTPUT_DIR') or '/output'
 def placements(n, clues):
     if clues==[0]: return [0]
+    # min_rest[ci] = cells needed after placing run ci (remaining runs + 1 gap each)
+    suff=[0]*(len(clues)+1)
+    for i in range(len(clues)-1,-1,-1): suff[i]=suff[i+1]+clues[i]
     res=[]
     def rec(pos, ci, mask):
         if ci==len(clues):
             res.append(mask); return
         run=clues[ci]
-        min_rest=sum(clues[ci+1:])+max(0,len(clues)-ci-1)
+        min_rest=suff[ci+1]+(len(clues)-ci-1)
         for start in range(pos, n-run-min_rest+1):
             rec(start+run+1, ci+1, mask | (((1<<run)-1)<<start))
     rec(0,0,0)
@@ -29,10 +32,10 @@ def solve(R, C, row_clues, col_clues):
             for r in range(R):
                 cands=[p for p in row_pl[r] if line_ok(p, filled[r], empty[r])]
                 if not cands: return False
-                allbits=cands[0]
-                for p in cands[1:]: allbits&=p
-                maybits=cands[0]
-                for p in cands[1:]: maybits|=p
+                allbits=cands[0]; maybits=cands[0]
+                for p in cands[1:]:
+                    allbits&=p; maybits|=p
+                    if allbits==0 and maybits==FULL_R: break
                 new_f=allbits & ~filled[r]; new_e=(~maybits & FULL_R) & ~empty[r]
                 if new_f or new_e:
                     filled[r]|=new_f; empty[r]|=new_e; changed=True
@@ -44,10 +47,10 @@ def solve(R, C, row_clues, col_clues):
                     if (empty[r]>>c)&1: ke|=1<<r
                 cands=[p for p in col_pl[c] if line_ok(p, kf, ke)]
                 if not cands: return False
-                allbits=cands[0]
-                for p in cands[1:]: allbits&=p
-                maybits=cands[0]
-                for p in cands[1:]: maybits|=p
+                allbits=cands[0]; maybits=cands[0]
+                for p in cands[1:]:
+                    allbits&=p; maybits|=p
+                    if allbits==0 and maybits==FULL_C: break
                 for r in range(R):
                     if (allbits>>r)&1 and not (filled[r]>>c)&1:
                         filled[r]|=1<<c; changed=True
