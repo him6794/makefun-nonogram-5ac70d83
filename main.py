@@ -57,6 +57,7 @@ def solve(R, C, row_clues, col_clues):
                         else:
                             allbits&=p; maybits|=p
                             if allbits==0 and maybits==FULL_R: break
+                            if (allbits & ~fr)==0 and ((~maybits & FULL_R) & ~er)==0: break
                 if not nfound: return False
                 if nfound==1: maybits=allbits
                 new_f=allbits & ~fr; new_e=(~maybits & FULL_R) & ~er
@@ -78,6 +79,7 @@ def solve(R, C, row_clues, col_clues):
                         else:
                             allbits&=p; maybits|=p
                             if allbits==0 and maybits==FULL_C: break
+                            if (allbits & ~kf)==0 and ((~maybits & FULL_C) & ~ke)==0: break
                 if not nfound: return False
                 if nfound==1: maybits=allbits
                 nf=allbits & ~col_kf[c]; ne=(~maybits & FULL_C) & ~col_ke[c]
