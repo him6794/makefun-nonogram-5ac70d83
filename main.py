@@ -70,6 +70,7 @@ def solve(R, C, row_clues, col_clues):
             cands=[p for p in row_pl[r] if line_ok(p, filled[r], empty[r])]
             if len(cands)>1 and (best_cands is None or len(cands)<len(best_cands)):
                 best=('r',r); best_cands=cands
+                if len(cands)==2: break  # fewest possible >1; no better line exists
         if best is None:
             for c in range(C):
                 kf=0; ke=0
@@ -79,6 +80,7 @@ def solve(R, C, row_clues, col_clues):
                 cands=[p for p in col_pl[c] if line_ok(p, kf, ke)]
                 if len(cands)>1 and (best_cands is None or len(cands)<len(best_cands)):
                     best=('c',c); best_cands=cands
+                    if len(cands)==2: break
         if best is None: return True  # fully determined
         sf=filled[:]; se=empty[:]
         for p in best_cands:
