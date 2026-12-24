@@ -46,12 +46,16 @@ def solve(R, C, row_clues, col_clues):
                 _k=filled[r]<<C|empty[r]
                 if row_seen[r]==_k: continue
                 row_seen[r]=_k
-                cands=[p for p in row_pl[r] if (p & filled[r])==filled[r] and (p & empty[r])==0]
-                if not cands: return False
-                allbits=cands[0]; maybits=cands[0]
-                for p in cands[1:]:
-                    allbits&=p; maybits|=p
-                    if allbits==0 and maybits==FULL_R: break
+                allbits=None; maybits=0; nfound=0
+                for p in row_pl[r]:
+                    if (p & filled[r])==filled[r] and (p & empty[r])==0:
+                        nfound+=1
+                        if allbits is None: allbits=p; maybits=p
+                        else:
+                            allbits&=p; maybits|=p
+                            if allbits==0 and maybits==FULL_R: break
+                if not nfound: return False
+                if nfound==1: maybits=allbits
                 new_f=allbits & ~filled[r]; new_e=(~maybits & FULL_R) & ~empty[r]
                 if new_f or new_e:
                     filled[r]|=new_f; empty[r]|=new_e; changed=True
@@ -63,12 +67,16 @@ def solve(R, C, row_clues, col_clues):
             for c in list(pending):
                 pending.discard(c)
                 kf=col_kf[c]; ke=col_ke[c]
-                cands=[p for p in col_pl[c] if (p & kf)==kf and (p & ke)==0]
-                if not cands: return False
-                allbits=cands[0]; maybits=cands[0]
-                for p in cands[1:]:
-                    allbits&=p; maybits|=p
-                    if allbits==0 and maybits==FULL_C: break
+                allbits=None; maybits=0; nfound=0
+                for p in col_pl[c]:
+                    if (p & kf)==kf and (p & ke)==0:
+                        nfound+=1
+                        if allbits is None: allbits=p; maybits=p
+                        else:
+                            allbits&=p; maybits|=p
+                            if allbits==0 and maybits==FULL_C: break
+                if not nfound: return False
+                if nfound==1: maybits=allbits
                 for r in range(R):
                     if (allbits>>r)&1 and not (filled[r]>>c)&1:
                         filled[r]|=1<<c; col_kf[c]|=1<<r; changed=True; pending.add(c)
@@ -80,16 +88,28 @@ def solve(R, C, row_clues, col_clues):
         # pick line with fewest candidates
         best=None; best_cands=None
         for r in range(R):
-            cands=[p for p in row_pl[r] if (p & filled[r])==filled[r] and (p & empty[r])==0]
-            if len(cands)>1 and (best_cands is None or len(cands)<len(best_cands)):
-                best=('r',r); best_cands=cands
-                if len(cands)==2: break  # fewest possible >1; no better line exists
+            lim=len(best_cands) if best_cands is not None else 1<<30
+            cnt=0
+            for p in row_pl[r]:
+                if (p & filled[r])==filled[r] and (p & empty[r])==0:
+                    cnt+=1
+                    if cnt>=lim: break
+            if cnt>1 and cnt<lim:
+                best=('r',r)
+                best_cands=[p for p in row_pl[r] if (p & filled[r])==filled[r] and (p & empty[r])==0]
+                if len(best_cands)==2: break  # fewest possible >1; no better line exists
         if best is None:
             for c in range(C):
-                cands=[p for p in col_pl[c] if (p & col_kf[c])==col_kf[c] and (p & col_ke[c])==0]
-                if len(cands)>1 and (best_cands is None or len(cands)<len(best_cands)):
-                    best=('c',c); best_cands=cands
-                    if len(cands)==2: break
+                lim=len(best_cands) if best_cands is not None else 1<<30
+                cnt=0
+                for p in col_pl[c]:
+                    if (p & col_kf[c])==col_kf[c] and (p & col_ke[c])==0:
+                        cnt+=1
+                        if cnt>=lim: break
+                if cnt>1 and cnt<lim:
+                    best=('c',c)
+                    best_cands=[p for p in col_pl[c] if (p & col_kf[c])==col_kf[c] and (p & col_ke[c])==0]
+                    if len(best_cands)==2: break
         if best is None: return True  # fully determined
         sf=filled[:]; se=empty[:]; scf=col_kf[:]; sce=col_ke[:]
         for p in best_cands:
