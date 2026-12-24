@@ -124,14 +124,20 @@ def solve(R, C, row_clues, col_clues):
             if best[0]=='r':
                 r=best[1]
                 filled[r]=p; empty[r]=FULL_R & ~p
-                for c in range(C):
-                    if (p>>c)&1: col_kf[c]|=1<<r
-                    else: col_ke[c]|=1<<r
+                m=p
+                while m:
+                    b=m & -m; col_kf[b.bit_length()-1]|=1<<r; m^=b
+                m=FULL_R & ~p
+                while m:
+                    b=m & -m; col_ke[b.bit_length()-1]|=1<<r; m^=b
             else:
                 c=best[1]
-                for r in range(R):
-                    if (p>>r)&1: filled[r]|=1<<c; col_kf[c]|=1<<r
-                    else: empty[r]|=1<<c; col_ke[c]|=1<<r
+                m=p
+                while m:
+                    b=m & -m; r=b.bit_length()-1; filled[r]|=1<<c; col_kf[c]|=1<<r; m^=b
+                m=FULL_C & ~p
+                while m:
+                    b=m & -m; r=b.bit_length()-1; empty[r]|=1<<c; col_ke[c]|=1<<r; m^=b
             if search(): return True
         filled[:]=sf; empty[:]=se; col_kf[:]=scf; col_ke[:]=sce
         return False
