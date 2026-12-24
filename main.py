@@ -64,8 +64,8 @@ def solve(R, C, row_clues, col_clues):
                         b=m & -m; c=b.bit_length()-1; pending.add(c); m^=b
                         if new_f & b: col_kf[c]|=1<<r
                         if new_e & b: col_ke[c]|=1<<r
-            for c in list(pending):
-                pending.discard(c)
+            while pending:
+                c=pending.pop()
                 kf=col_kf[c]; ke=col_ke[c]
                 allbits=None; maybits=0; nfound=0
                 for p in col_pl[c]:
