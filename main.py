@@ -26,10 +26,13 @@ def solve(R, C, row_clues, col_clues):
     def line_ok(pl, known_f, known_e):
         return (pl & known_f)==known_f and (pl & known_e)==0
     def propagate():
+        row_seen=[None]*R; col_seen=[None]*C
         changed=True
         while changed:
             changed=False
             for r in range(R):
+                if row_seen[r]==(filled[r], empty[r]): continue
+                row_seen[r]=(filled[r], empty[r])
                 cands=[p for p in row_pl[r] if line_ok(p, filled[r], empty[r])]
                 if not cands: return False
                 allbits=cands[0]; maybits=cands[0]
@@ -45,6 +48,8 @@ def solve(R, C, row_clues, col_clues):
                 for r in range(R):
                     if (filled[r]>>c)&1: kf|=1<<r
                     if (empty[r]>>c)&1: ke|=1<<r
+                if col_seen[c]==(kf, ke): continue
+                col_seen[c]=(kf, ke)
                 cands=[p for p in col_pl[c] if line_ok(p, kf, ke)]
                 if not cands: return False
                 allbits=cands[0]; maybits=cands[0]
