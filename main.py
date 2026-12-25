@@ -31,6 +31,8 @@ def solve(R, C, row_clues, col_clues):
     # grid[row] bitmask of filled cells; -1 unknown handled via separate masks
     filled=[0]*R; empty=[0]*R  # bit=1 known filled / known empty
     col_kf=[0]*C; col_ke=[0]*C  # incremental column known masks
+    _row_am={}; _col_am={}  # (line, known-mask) -> (allbits,maybits) or None, persistent across search nodes
+    _RK=1<<(2*C); _CK=1<<(2*R)
     def line_ok(pl, known_f, known_e):
         return (pl & known_f)==known_f and (pl & known_e)==0
     def propagate():
@@ -49,15 +51,22 @@ def solve(R, C, row_clues, col_clues):
                 _k=fr<<C|er
                 if row_seen[r]==_k: continue
                 row_seen[r]=_k
-                allbits=None; maybits=0; nfound=0; rp=row_pl[r]
-                for p in rp:
-                    if (p & fr)==fr and (p & er)==0:
-                        nfound+=1
-                        if allbits is None: allbits=p; maybits=p
-                        else:
-                            allbits&=p; maybits|=p
-                            if allbits==0 and maybits==FULL_R: break
-                            if (allbits & ~fr)==0 and ((~maybits & FULL_R) & ~er)==0: break
+                _k2=r*_RK+_k
+                if _k2 in _row_am:
+                    _v=_row_am[_k2]
+                    if _v is None: return False
+                    allbits, maybits = _v; nfound=2
+                else:
+                  allbits=None; maybits=0; nfound=0; rp=row_pl[r]
+                  for p in rp:
+                      if (p & fr)==fr and (p & er)==0:
+                          nfound+=1
+                          if allbits is None: allbits=p; maybits=p
+                          else:
+                              allbits&=p; maybits|=p
+                              if allbits==0 and maybits==FULL_R: break
+                              if (allbits & ~fr)==0 and ((~maybits & FULL_R) & ~er)==0: break
+                  _row_am[_k2]=(allbits, maybits) if nfound else None
                 if not nfound: return False
                 if nfound==1: maybits=allbits
                 new_f=allbits & ~fr; new_e=(~maybits & FULL_R) & ~er
@@ -71,15 +80,23 @@ def solve(R, C, row_clues, col_clues):
             while pending:
                 c=pending.pop()
                 kf=col_kf[c]; ke=col_ke[c]; cp=col_pl[c]
-                allbits=None; maybits=0; nfound=0
-                for p in cp:
-                    if (p & kf)==kf and (p & ke)==0:
-                        nfound+=1
-                        if allbits is None: allbits=p; maybits=p
-                        else:
-                            allbits&=p; maybits|=p
-                            if allbits==0 and maybits==FULL_C: break
-                            if (allbits & ~kf)==0 and ((~maybits & FULL_C) & ~ke)==0: break
+                _ck=kf<<R|ke
+                _ck2=c*_CK+_ck
+                if _ck2 in _col_am:
+                    _v=_col_am[_ck2]
+                    if _v is None: return False
+                    allbits, maybits = _v; nfound=2
+                else:
+                  allbits=None; maybits=0; nfound=0
+                  for p in cp:
+                      if (p & kf)==kf and (p & ke)==0:
+                          nfound+=1
+                          if allbits is None: allbits=p; maybits=p
+                          else:
+                              allbits&=p; maybits|=p
+                              if allbits==0 and maybits==FULL_C: break
+                              if (allbits & ~kf)==0 and ((~maybits & FULL_C) & ~ke)==0: break
+                  _col_am[_ck2]=(allbits, maybits) if nfound else None
                 if not nfound: return False
                 if nfound==1: maybits=allbits
                 nf=allbits & ~col_kf[c]; ne=(~maybits & FULL_C) & ~col_ke[c]
